@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0e7c86">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>샤먼 여행 노트 (오프라인)</title>
+<style>
+  :root{--sea:#0e7c86;--sea2:#e3f4f5;--brick:#b5482f;--brick2:#fbece7;--ink:#1f2933;--sub:#6b7680;--line:#e4e8eb;--bg:#f6f7f8}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);font-size:15px;padding-bottom:78px}
+  header{position:sticky;top:0;z-index:10;background:var(--sea);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+  header h1{font-size:17px;margin:0}
+  header .who{font-size:13px;background:rgba(255,255,255,.18);padding:4px 10px;border-radius:14px;border:0;color:#fff}
+  main{padding:14px;max-width:640px;margin:0 auto}
+  .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .card h2{font-size:16px;margin:0 0 10px}
+  .card h3{font-size:15px;margin:14px 0 6px}
+  .muted{color:var(--sub);font-size:13px}
+  .warn{background:var(--brick2);border-left:4px solid var(--brick)}
+  .ok{background:var(--sea2);border-left:4px solid var(--sea)}
+  .big{font-size:28px;font-weight:700}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:20;padding-bottom:env(safe-area-inset-bottom)}
+  nav button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:11px;color:var(--sub)}
+  nav button span{display:block;font-size:21px;margin-bottom:2px}
+  nav button.on{color:var(--sea);font-weight:700}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
+  .chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 13px;font-size:13px}
+  .chip.on{background:var(--sea);color:#fff;border-color:var(--sea)}
+  .btn{border:0;background:var(--sea);color:#fff;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;width:100%}
+  .btn.sub{background:var(--sea2);color:var(--sea)}
+  .btn.red{background:var(--brick2);color:var(--brick)}
+  .btn.sm{width:auto;padding:6px 10px;font-size:13px;font-weight:500}
+  input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;font-family:inherit;background:#fff}
+  label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+  .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+  .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}
+  .time{flex:none;width:52px;color:var(--sea);font-weight:700;font-size:13px;padding-top:2px}
+  .tag{display:inline-block;font-size:11px;background:var(--sea2);color:var(--sea);border-radius:6px;padding:2px 6px;margin-right:4px}
+  .tag.r{background:var(--brick2);color:var(--brick)}
+  .zh{font-size:15px;color:var(--brick);font-weight:600}
+  .names{display:flex;flex-wrap:wrap;gap:6px}
+  .names label{margin:0;display:flex;align-items:center;gap:4px;background:var(--sea2);color:var(--ink);padding:6px 10px;border-radius:16px;font-size:14px}
+  .names input{width:auto}
+  .login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;max-width:420px;margin:0 auto}
+  .login h1{color:var(--sea);text-align:center;margin-bottom:4px}
+  .login .btn{margin-top:10px;font-size:17px;padding:14px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+  .bigcard{background:#fff;border-radius:16px;padding:28px 20px;text-align:center;width:100%;max-width:520px}
+  .bigcard .zh{font-size:34px;line-height:1.4;color:var(--ink)}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;max-width:90%;text-align:center}
+  .tip li{margin-bottom:6px;line-height:1.5}.tip ul{padding-left:18px;margin:6px 0}
+  .pos{color:var(--sea);font-weight:700}.neg{color:var(--brick);font-weight:700}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<script>
+/* ===== 여행 정보 (공용 앱과 같은 내용) ===== */
+const PLACES = [
+  {name:'원림식물원', zh:'厦门园林植物园', day:'1/12', desc:'바위산과 열대 식물이 어우러진 시내 식물원. 선인장·열대우림 구역이 볼거리예요.', tip:'안에서 꽤 걸으니 편한 신발'},
+  {name:'샤먼대학', zh:'厦门大学', day:'1/12', desc:'바다를 낀 캠퍼스와 붉은 지붕 건물로 중국에서 손꼽히게 아름다운 대학으로 불려요.', tip:'사전 예약 필수 · 여권 지참'},
+  {name:'남보타사', zh:'南普陀寺', day:'1/12', desc:'샤먼대학 바로 옆 오래된 사찰. 남방식 화려한 지붕이 특징이고, 뒤편 언덕에서 시내 전망을 볼 수 있어요.', tip:'샤먼대학과 걸어서 묶기 좋음'},
+  {name:'바이청 해변', zh:'白城沙滩', day:'1/12 틈새', desc:'샤먼대학 근처 해변. 평탄한 해안 산책로라 잠깐 걷기 좋아요.', tip:''},
+  {name:'민남 라이트쇼', zh:'', day:'1/12 저녁', desc:'푸젠 남부(민남) 문화를 빛과 공연으로 보여주는 야간 쇼.', tip:''},
+  {name:'쩡춰안 (증조안)', zh:'曾厝垵', day:'1/12 밤', desc:'골목마다 먹거리 노점과 작은 가게가 모인 샤먼 대표 야시장 거리.', tip:'사람 많으니 휴대폰·지갑 주의'},
+  {name:'톈뤄컹 토루군', zh:'田螺坑土楼群', day:'1/13', desc:'원형·사각 토루 다섯 채가 모여 위에서 보면 꽃 모양. 푸젠 토루는 유네스코 세계유산이에요.', tip:'전망대에서 내려다보는 사진이 대표 샷'},
+  {name:'화이위안루 · 허구이루', zh:'怀远楼 · 和贵楼', day:'1/13 저녁', desc:'실제 사람이 살던 토루 안쪽 구조를 가까이 볼 수 있는 곳.', tip:'산간 지역이라 저녁엔 쌀쌀해요'},
+  {name:'구랑위', zh:'鼓浪屿', day:'1/14', desc:'차가 다니지 않는 섬. 옛 서양식 별장과 골목길로 유명하고 \'피아노의 섬\'이라 불려요. 유네스코 세계유산.', tip:'페리 탈 때 여권 필수 · 일찍 들어가면 덜 붐빔'},
+  {name:'중산로 보행가', zh:'中山路步行街', day:'자유 저녁', desc:'샤먼 대표 번화가. 아케이드 건물 사이로 먹거리·상점이 이어지고 야경이 예뻐요.', tip:'굴전·사차면 먹기 좋은 곳'},
+  {name:'환다오루 해안도로', zh:'环岛路', day:'자유', desc:'섬을 따라 도는 해안도로. 해질녘 산책이나 드라이브 코스로 인기.', tip:'일몰 시간에 맞춰 가기'},
+  {name:'사포웨이 예술지구', zh:'沙坡尾', day:'자유', desc:'옛 어선 부두를 카페·식당 거리로 바꾼 곳. 분위기 좋은 카페를 찾을 때.', tip:''}
+];
+
+const FOODS = [
+  {name:'굴전', zh:'海蛎煎', desc:'굴에 전분·달걀을 넣어 부친 샤먼 대표 길거리 음식.'},
+  {name:'사차면', zh:'沙茶面', desc:'땅콩·새우 향이 나는 진한 사차 소스 국수. 토핑을 골라 담아요.'},
+  {name:'땅콩탕', zh:'花生汤', desc:'땅콩을 푹 끓인 달콤한 디저트 수프.'},
+  {name:'해산물 요리', zh:'海鲜', desc:'수조에서 골라 조리하는 식당이 많아요. 가리비 마늘당면찜, 생선 간장찜, 계란볶음밥은 한국인 입맛에 무난해요.', tip:'주문 전 무게(斤)당 가격 꼭 확인'},
+  {name:'망고빙수', zh:'杨小贤', desc:'대왕 망고빙수로 유명한 디저트 가게(양소현). 한 그릇 약 25~35위안.'},
+  {name:'토순동', zh:'土笋冻', desc:'모래벌레로 만든 투명한 젤리. 샤먼 명물이지만 호불호가 강한 도전 메뉴.'},
+  {name:'우롱차', zh:'乌龙茶', desc:'푸젠은 철관음 등 우롱차 산지예요. 기념품으로 인기.'}
+];
+
+const TIPS = [
+  {t:'🛂 입국·서류', items:[
+    '한국인은 관광 목적 최장 30일 무비자 (2028년 말까지 연장 발표)',
+    '여권 유효기간 6개월 이상 남았는지 확인',
+    '여권 사진면을 휴대폰에 찍어 두기 (분실 대비)',
+    '구랑위 페리·샤먼대학 입장에 여권이 필요해요 — 늘 지참']},
+  {t:'📶 인터넷 (가장 중요)', items:[
+    '중국에서는 구글·유튜브가 막혀 있어요. 이 앱도 구글에서 돌아가요',
+    '한국 통신사 로밍 또는 "구글 사용 가능" 로밍형 eSIM 필수',
+    '호텔·식당 와이파이로는 이 앱이 열리지 않아요',
+    '카카오톡·네이버도 현지망에서는 불안정할 수 있어요',
+    '이 오프라인 예비 앱은 인터넷 없이도 열려요 (출발 전 설치 필수)']},
+  {t:'💳 결제', items:[
+    '현금보다 모바일 결제 위주. 노점도 QR 결제가 많아요',
+    '출국 전 알리페이(또는 위챗페이) 앱에 한국 카드 등록·본인인증 끝내 두기',
+    '비상용 현금 위안 조금 챙기기',
+    '팁 문화는 없어요']},
+  {t:'🚕 교통', items:[
+    '택시는 디디(DiDi) — 알리페이 안 미니앱으로도 부를 수 있어요',
+    '기사님께는 [정보 → 중국어 카드]의 큰 글씨 화면을 보여 주세요',
+    '호텔 중국어 주소 카드를 미리 채워 두세요']},
+  {t:'🌤 날씨·옷차림 (1월)', items:[
+    '샤먼 1월은 대략 낮 15~18℃, 아침저녁 10℃ 안팎',
+    '얇은 패딩이나 바람막이 + 긴팔. 토루 지역(산간)은 더 쌀쌀해요',
+    '걷는 일정이 많아 편한 운동화 필수']},
+  {t:'🔌 생활', items:[
+    '전압 220V. 콘센트 모양이 다를 수 있어 멀티어댑터 챙기기',
+    '수돗물은 마시지 말고 생수',
+    '공중화장실에 휴지가 없는 곳이 많아요 — 휴지·물티슈',
+    '보조배터리는 위탁수하물 불가, 기내에만']},
+  {t:'🚨 긴급 연락처', items:[
+    '중국 경찰 110 · 구급 120 · 화재 119',
+    '외교부 영사콜센터(24시간) +82-2-3210-0404',
+    '여행자보험 가입 여부와 보험사 긴급번호 저장']},
+  {t:'🛬 귀국', items:[
+    '1인 면세 한도 800달러 — 넘으면 자진신고',
+    '과일·육류 가공품 등은 반입 제한 품목이 많아요',
+    '공항 도착은 출발 2~3시간 전']}
+];
+
+const PHRASES = [
+  {ko:'이곳으로 가 주세요', zh:'请带我去这里。', py:'qǐng dài wǒ qù zhèlǐ'},
+  {ko:'얼마예요?', zh:'多少钱？', py:'duōshao qián'},
+  {ko:'고수 빼 주세요', zh:'不要香菜。', py:'bú yào xiāngcài'},
+  {ko:'안 맵게 해 주세요', zh:'不要辣。', py:'bú yào là'},
+  {ko:'계산할게요', zh:'买单。', py:'mǎidān'},
+  {ko:'알리페이 돼요?', zh:'可以用支付宝吗？', py:'kěyǐ yòng Zhīfùbǎo ma'},
+  {ko:'화장실 어디예요?', zh:'洗手间在哪里？', py:'xǐshǒujiān zài nǎlǐ'},
+  {ko:'영수증 주세요', zh:'请给我小票。', py:'qǐng gěi wǒ xiǎopiào'},
+  {ko:'이거 주세요', zh:'我要这个。', py:'wǒ yào zhège'},
+  {ko:'저는 한국인이에요', zh:'我是韩国人。', py:'wǒ shì Hánguó rén'},
+  {ko:'도와주세요', zh:'请帮帮我。', py:'qǐng bāngbang wǒ'},
+  {ko:'5명이에요', zh:'我们五个人。', py:'wǒmen wǔ ge rén'}
+];
+
+/* 인터넷이 없을 때를 위한 기본 일정 (동기화하면 최신 일정으로 바뀜) */
+const BASE_DAYS = ['2027-01-11','2027-01-12','2027-01-13','2027-01-14','2027-01-15'];
+const BASE_SCHEDULE = [
+  ['2027-01-11','오전','출국 · 샤먼 도착 (대한항공 KE0125)',''],['2027-01-11','오후','호텔 이동 · 체크인','스위스그랜드 호텔'],['2027-01-11','저녁','마사지',''],
+  ['2027-01-12','오전','샤먼 시내 투어 시작 (한국어 가이드)',''],['2027-01-12','오전','원림식물원',''],['2027-01-12','오후','샤먼대학','여권 지참'],
+  ['2027-01-12','오후','남보타사',''],['2027-01-12','저녁','민남 라이트쇼',''],['2027-01-12','밤','야시장',''],
+  ['2027-01-13','오전','남정토루 프리미엄 투어 출발',''],['2027-01-13','오후','톈뤄컹 토루군',''],['2027-01-13','오후','촨허촌',''],['2027-01-13','저녁','화이위안루 · 허구이루',''],
+  ['2027-01-14','오전','구랑위 투어','여권 꼭 지참'],['2027-01-14','저녁','마사지',''],
+  ['2027-01-15','오전','호텔 조식 · 체크아웃',''],['2027-01-15','오전','공항 이동',''],['2027-01-15','점심','공항 라운지 점심',''],['2027-01-15','오후','귀국 (대한항공 KE0126)','']
+].map((r,i)=>({id:'b'+i,date:r[0],time:r[1],title:r[2],memo:r[3]}));
+
+/* ===== 저장 ===== */
+const LS={get(k,d){try{const v=localStorage.getItem('xmo_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+          set(k,v){try{localStorage.setItem('xmo_'+k,JSON.stringify(v));}catch(e){}}};
+const S={api:LS.get('api',''),data:LS.get('data',null),name:LS.get('name',''),pending:LS.get('pending',[]),
+         manualRate:LS.get('manualRate',''),tab:'home',day:null,infoTab:'places'};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function jsa(s){return esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\n/g,' '));}
+function $(id){return document.getElementById(id);}
+function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2400);}
+function md(d){const p=d.split('-');return Number(p[1])+'/'+Number(p[2]);}
+function dow(d){return ['일','월','화','수','목','금','토'][new Date(d+'T00:00:00').getDay()];}
+function today(){try{return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'});}catch(e){return new Date().toISOString().slice(0,10);}}
+function days(){return (S.data&&S.data.days)||BASE_DAYS;}
+function schedule(){return (S.data&&S.data.schedule)||BASE_SCHEDULE;}
+function settings(){return (S.data&&S.data.settings)||{};}
+function members(){return (S.data&&S.data.members)||[];}
+function rate(){const m=Number(S.manualRate)||Number(settings().manualRate);if(m>0)return m;return S.data&&S.data.rate?S.data.rate.rate:null;}
+function won(n){return Math.round(n).toLocaleString('ko-KR')+'원';}
+function yuan(n){return (Math.round(n*100)/100).toLocaleString('ko-KR')+'위안';}
+const TK={'새벽':'05:00','아침':'08:00','오전':'09:00','점심':'12:00','오후':'14:00','저녁':'18:00','밤':'21:00'};
+function tk(t){t=String(t||'').trim();if(/^\d{1,2}:\d{2}$/.test(t))return t.padStart(5,'0');return TK[t]||'99:99';}
+function dayItems(d){return schedule().map((x,i)=>Object.assign({_i:i},x)).filter(x=>x.date===d).sort((a,b)=>tk(a.time)<tk(b.time)?-1:tk(a.time)>tk(b.time)?1:a._i-b._i);}
+function tripState(){const t=today(),D=days(),i=D.indexOf(t);
+  if(i>=0)return{mode:'during',n:i+1,day:t};
+  if(t<D[0])return{mode:'before',n:Math.round((new Date(D[0])-new Date(t))/86400000),day:D[0]};
+  return{mode:'after',day:D[D.length-1]};}
+
+/* ===== 동기화 ===== */
+function sync(silent){
+  if(!S.api){if(!silent)toast('공용 앱 주소가 없어요');return Promise.resolve(false);}
+  const ctl=new AbortController();setTimeout(()=>ctl.abort(),15000);
+  return fetch(S.api+'?api=data',{signal:ctl.signal}).then(r=>r.json()).then(d=>{
+    if(!d.ok)throw new Error('데이터 오류');
+    S.data=d;LS.set('data',d);
+    return uploadPending(true).then(()=>{if(!silent)toast('최신 내용으로 저장했어요');render();return true;});
+  }).catch(()=>{if(!silent)toast('지금은 연결이 안 돼요. 저장된 내용으로 볼 수 있어요.');return false;});
+}
+function uploadPending(silent){
+  const items=S.pending.filter(p=>!p.up);
+  if(!items.length||!S.api||!S.name)return Promise.resolve();
+  return fetch(S.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({action:'addExpenses',name:S.name,items:items})})
+    .then(r=>r.json()).then(res=>{
+      if(!res.ok)throw new Error(res.error||'올리기 실패');
+      S.pending.forEach(p=>{if(res.added.indexOf(p.cid)>=0)p.up=true;});LS.set('pending',S.pending);
+      if(!silent)toast(res.added.length+'건을 공용 정산에 올렸어요');render();
+    }).catch(e=>{if(!silent)toast('지금은 올릴 수 없어요. 인터넷이 될 때 다시 눌러 주세요.');});
+}
+
+/* ===== 화면 ===== */
+function render(){
+  if(!S.data||!members().length)return renderSetup();
+  if(!S.name||members().indexOf(S.name)<0)return renderLogin();
+  renderShell();
+}
+function renderSetup(){
+  $('app').innerHTML='<div class="login"><h1>🌊 샤먼 여행 노트</h1><p class="muted" style="text-align:center">오프라인 예비 앱 · 처음 설정</p>'+
+    '<div class="card warn"><b>인터넷이 되는 곳(한국)에서 한 번 설정해 주세요.</b><div class="muted" style="color:var(--ink)">설정 후에는 인터넷 없이도 열려요.</div></div>'+
+    '<label>공용 앱 주소 (단톡방에 받은 링크로 열었다면 이미 들어가 있어요)</label>'+
+    '<input id="apiIn" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(S.api)+'">'+
+    '<button class="btn" onclick="saveApi()">설정하고 내려받기</button></div>';
+}
+function saveApi(){
+  const v=$('apiIn').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(v)){toast('…/exec 로 끝나는 주소를 넣어 주세요');return;}
+  S.api=v;LS.set('api',v);sync(false).then(ok=>{if(ok)render();});
+}
+function renderLogin(){
+  $('app').innerHTML='<div class="login"><h1>🌊 샤먼 여행 노트</h1><p style="text-align:center">내 이름을 눌러 주세요</p>'+
+    members().map(m=>'<button class="btn" onclick="setName(\''+jsa(m)+'\')">'+esc(m)+'</button>').join('')+'</div>';
+}
+function setName(n){S.name=n;LS.set('name',n);render();}
+
+const TABS=[['home','🏠','홈'],['schedule','🗓️','일정'],['money','💰','지출 메모'],['info','🧭','정보']];
+function renderShell(){
+  if(!$('main')){
+    $('app').innerHTML='<header><h1>🌊 샤먼 노트 <span style="font-size:12px;opacity:.8">오프라인</span></h1><button class="who" onclick="S.name=\'\';LS.set(\'name\',\'\');render()">'+esc(S.name)+' ▾</button></header>'+
+      '<main id="main"></main><nav>'+TABS.map(t=>'<button id="nav_'+t[0]+'" onclick="go(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[2]+'</button>').join('')+'</nav>';
+  }
+  go(S.tab);
+}
+function go(t){S.tab=t;TABS.forEach(x=>{const b=$('nav_'+x[0]);if(b)b.className=x[0]===t?'on':'';});window.scrollTo(0,0);
+  ({home:renderHome,schedule:renderSchedule,money:renderMoney,info:renderInfo})[t]();}
+function schedRow(x){return '<div class="item"><div class="time">'+esc(x.time||'')+'</div><div><div>'+esc(x.title)+'</div>'+(x.memo?'<div class="muted">'+esc(x.memo)+'</div>':'')+'</div></div>';}
+
+function renderHome(){
+  const st=tripState(), r=rate(), wait=S.pending.filter(p=>!p.up).length;
+  let head=st.mode==='before'?'<div class="muted">샤먼 출발까지</div><div class="big">D-'+st.n+'</div>'
+          :st.mode==='during'?'<div class="muted">오늘은</div><div class="big">여행 '+st.n+'일차</div>':'<div class="big">여행 끝! 🎉</div>';
+  $('main').innerHTML='<div class="card">'+head+'</div>'+
+    '<div class="card ok"><b>📦 저장된 내용으로 보는 중</b><div class="muted" style="color:var(--ink)">마지막 동기화: '+esc(S.data.synced||'-')+
+      (wait?'<br><b class="neg">공용 정산에 아직 안 올린 지출 '+wait+'건</b>':'')+'</div>'+
+      '<button class="btn sub" style="margin-top:8px" onclick="sync(false)">🔄 인터넷 될 때 누르기 (최신 일정 받기 + 지출 올리기)</button></div>'+
+    '<div class="card"><h2>🗓️ '+(st.mode==='during'?'오늘':'')+' 일정 <span class="muted">'+md(st.day)+' ('+dow(st.day)+')</span></h2>'+dayItems(st.day).map(schedRow).join('')+'</div>'+
+    '<div class="card"><h2>💱 환율 계산기</h2><div class="muted">'+(r?'1위안 = '+r.toFixed(1)+'원 (저장된 환율)':'저장된 환율이 없어요')+
+      ' <button class="btn sub sm" onclick="setRate()">직접 입력</button></div>'+
+      '<div class="row" style="margin-top:10px"><input id="cny" type="number" inputmode="decimal" placeholder="위안" oninput="conv(\'cny\')"><input id="krw" type="number" inputmode="numeric" placeholder="원" oninput="conv(\'krw\')"></div></div>'+
+    '<div class="card"><h2>🚨 긴급 연락처</h2><div>중국 경찰 <b>110</b> · 구급 <b>120</b> · 화재 <b>119</b></div><div style="margin-top:4px">영사콜센터(24시간) <a href="tel:+8223210-0404">+82-2-3210-0404</a></div></div>';
+}
+function conv(f){const r=rate();if(!r)return;
+  if(f==='cny'){const v=Number($('cny').value);$('krw').value=v?Math.round(v*r):'';}
+  else{const v=Number($('krw').value);$('cny').value=v?(v/r).toFixed(1):'';}}
+function setRate(){const v=prompt('1위안 = 몇 원? (비우면 저장된 환율 사용)',S.manualRate||'');if(v===null)return;S.manualRate=v.trim();LS.set('manualRate',S.manualRate);go(S.tab);}
+
+function renderSchedule(){
+  if(!S.day)S.day=tripState().day;
+  const key=md(S.day), list=PLACES.filter(p=>p.day.indexOf(key)===0);
+  $('main').innerHTML='<div class="chips">'+days().map((d,i)=>'<button class="chip'+(d===S.day?' on':'')+'" onclick="S.day=\''+d+'\';renderSchedule()">'+(i+1)+'일차 '+md(d)+'('+dow(d)+')</button>').join('')+'</div>'+
+    '<div class="card"><h2>'+md(S.day)+' ('+dow(S.day)+') 일정</h2>'+(dayItems(S.day).map(schedRow).join('')||'<div class="muted">일정이 없어요</div>')+'</div>'+
+    (list.length?'<div class="card"><h2>🧭 이날 가는 곳</h2>'+list.map(placeHtml).join('')+'</div>':'')+
+    '<p class="muted">일정 수정은 공용 앱에서 해 주세요. 여기서는 마지막으로 받아 둔 일정이 보여요.</p>';
+}
+
+function renderMoney(){
+  const M=members(), mine=S.pending.slice().reverse(), r=rate();
+  $('main').innerHTML='<div class="card"><h2>💰 지출 메모 (오프라인)</h2><div class="muted">인터넷이 없을 때 적어 두고, 연결되면 [공용 정산에 올리기]를 눌러 주세요.</div>'+
+    '<label>무엇에 썼나요</label><input id="e_title" placeholder="예: 야시장 간식">'+
+    '<div class="row"><div><label>금액</label><input id="e_amount" type="number" inputmode="decimal"></div><div style="flex:none;width:110px"><label>통화</label><select id="e_cur"><option value="CNY">위안</option><option value="KRW">원</option></select></div></div>'+
+    '<label>낸 사람</label><select id="e_payer">'+M.map(m=>'<option'+(m===S.name?' selected':'')+'>'+esc(m)+'</option>').join('')+'</select>'+
+    '<label>함께한 사람</label><div class="names">'+M.map(m=>'<label><input type="checkbox" class="e_ps" value="'+esc(m)+'" checked>'+esc(m)+'</label>').join('')+'</div>'+
+    '<button class="btn" style="margin-top:12px" onclick="addPending()">메모 저장</button></div>'+
+    '<div class="card"><h2>📋 내가 적은 지출 ('+mine.length+')</h2>'+
+      (mine.length?mine.map(p=>{const n=p.participants.length,amt=Number(p.amount);
+        const each=p.currency==='KRW'?won(amt/n):yuan(amt/n)+(r?' ('+won(amt/n*r)+')':'');
+        return '<div class="item"><div style="flex:1"><b>'+esc(p.title)+'</b> · '+(p.currency==='KRW'?won(amt):yuan(amt))+
+          '<div class="muted">'+esc(p.payer)+' 냄 · '+n+'명 · 1인 '+each+'</div>'+
+          '<div>'+(p.up?'<span class="tag">올림 완료</span>':'<span class="tag r">올림 대기</span>')+'</div></div>'+
+          (p.up?'':'<button class="btn red sm" onclick="delPending(\''+p.cid+'\')">삭제</button>')+'</div>';}).join(''):'<div class="muted">아직 없어요</div>')+
+      '<button class="btn sub" style="margin-top:10px" onclick="uploadPending(false)">⬆️ 공용 정산에 올리기</button></div>';
+}
+function addPending(){
+  const amount=Number($('e_amount').value);if(!(amount>0)){toast('금액을 입력해 주세요');return;}
+  const ps=[].slice.call(document.querySelectorAll('.e_ps')).filter(c=>c.checked).map(c=>c.value);if(!ps.length){toast('나눌 사람을 골라 주세요');return;}
+  S.pending.push({cid:Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:$('e_title').value.trim()||'지출',amount:amount,
+    currency:$('e_cur').value,payer:$('e_payer').value,participants:ps,up:false});
+  LS.set('pending',S.pending);toast('메모했어요');renderMoney();
+}
+function delPending(cid){if(!confirm('이 메모를 지울까요?'))return;S.pending=S.pending.filter(p=>p.cid!==cid);LS.set('pending',S.pending);renderMoney();}
+
+const INFO_TABS=[['places','명소'],['food','먹거리'],['tips','해외여행 팁'],['phrase','중국어 카드']];
+function renderInfo(){
+  let b='';
+  if(S.infoTab==='places')b='<div class="card"><h2>🧭 샤먼 명소</h2>'+PLACES.map(placeHtml).join('')+'</div>';
+  if(S.infoTab==='food')b='<div class="card"><h2>🍜 샤먼 먹거리</h2>'+FOODS.map(f=>'<div class="item"><div style="flex:1"><b>'+esc(f.name)+'</b> <span class="zh" onclick="showBig(\''+jsa(f.zh)+'\',\''+jsa(f.name)+'\')">'+esc(f.zh)+'</span><div class="muted" style="color:var(--ink)">'+esc(f.desc)+'</div>'+(f.tip?'<div><span class="tag r">TIP</span><span class="muted">'+esc(f.tip)+'</span></div>':'')+'</div></div>').join('')+'</div>';
+  if(S.infoTab==='tips')b=TIPS.map(t=>'<div class="card tip'+(t.t.indexOf('인터넷')>=0?' warn':'')+'"><h2>'+t.t+'</h2><ul>'+t.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul></div>').join('');
+  if(S.infoTab==='phrase'){const s=settings(),zh=s.hotelZh,ko=s.hotelKo||'스위스그랜드 호텔';
+    b='<div class="card"><h2>🏨 호텔 주소 카드</h2><b>'+esc(ko)+'</b>'+(zh?'<div class="zh" style="font-size:18px" onclick="showBig(\''+jsa(zh)+'\',\''+jsa(ko)+'\')">'+esc(zh)+' 🔍</div>':'<div class="muted">공용 앱에 호텔 중국어 주소를 넣고 동기화하면 여기 나와요.</div>')+
+      (s.hotelTel?'<div class="muted">☎ '+esc(s.hotelTel)+'</div>':'')+'</div>'+
+      '<div class="card"><h2>🗣 중국어 카드</h2><div class="muted">누르면 크게 보여요.</div>'+PHRASES.map(p=>'<div class="item" onclick="showBig(\''+jsa(p.zh)+'\',\''+jsa(p.ko)+'\',\''+jsa(p.py)+'\')"><div style="flex:1"><div>'+esc(p.ko)+'</div><div class="zh">'+esc(p.zh)+'</div><div class="muted">'+esc(p.py)+'</div></div><div>🔍</div></div>').join('')+'</div>';}
+  $('main').innerHTML='<div class="chips">'+INFO_TABS.map(t=>'<button class="chip'+(S.infoTab===t[0]?' on':'')+'" onclick="S.infoTab=\''+t[0]+'\';renderInfo()">'+t[1]+'</button>').join('')+'</div>'+b;
+}
+function placeHtml(p){return '<div class="item"><div style="flex:1"><div><b>'+esc(p.name)+'</b> <span class="tag">'+esc(p.day)+'</span></div>'+
+  (p.zh?'<div class="zh" onclick="showBig(\''+jsa(p.zh)+'\',\''+jsa(p.name)+'\')">'+esc(p.zh)+' 🔍</div>':'')+
+  '<div class="muted" style="color:var(--ink)">'+esc(p.desc)+'</div>'+(p.tip?'<div><span class="tag r">TIP</span><span class="muted">'+esc(p.tip)+'</span></div>':'')+'</div></div>';}
+function showBig(zh,ko,py){if(!zh)return;$('layer').innerHTML='<div class="overlay" onclick="this.remove()"><div class="bigcard"><div class="zh">'+esc(zh)+'</div>'+
+  (py?'<div class="muted" style="margin-top:8px">'+esc(py)+'</div>':'')+'<div class="muted" style="margin-top:14px">'+esc(ko)+' · 누르면 닫혀요</div></div></div>';}
+
+/* ===== 시작 ===== */
+(function(){
+  const q=new URLSearchParams(location.search).get('api');
+  if(q&&/^https:\/\/script\.google\.com\/.+\/exec$/.test(q)){S.api=q;LS.set('api',q);history.replaceState(null,'',location.pathname);}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  render();
+  if(S.api&&S.data)sync(true);                 // 인터넷 되면 조용히 최신화
+  else if(S.api&&!S.data)sync(false).then(()=>render());
+})();
+</script>
+</body>
+</html>
