@@ -61,7 +61,7 @@
 <div id="layer"></div>
 <script>
 /* ===== 여행 정보 (공용 앱과 같은 내용) ===== */
-const PLACES = [
+let PLACES = [
   {name:'원림식물원', zh:'厦门园林植物园', day:'1/12', desc:'바위산과 열대 식물이 어우러진 시내 식물원. 선인장·열대우림 구역이 볼거리예요.', tip:'안에서 꽤 걸으니 편한 신발'},
   {name:'샤먼대학', zh:'厦门大学', day:'1/12', desc:'바다를 낀 캠퍼스와 붉은 지붕 건물로 중국에서 손꼽히게 아름다운 대학으로 불려요.', tip:'사전 예약 필수 · 여권 지참'},
   {name:'남보타사', zh:'南普陀寺', day:'1/12', desc:'샤먼대학 바로 옆 오래된 사찰. 남방식 화려한 지붕이 특징이고, 뒤편 언덕에서 시내 전망을 볼 수 있어요.', tip:'샤먼대학과 걸어서 묶기 좋음'},
@@ -76,7 +76,7 @@ const PLACES = [
   {name:'사포웨이 예술지구', zh:'沙坡尾', day:'자유', desc:'옛 어선 부두를 카페·식당 거리로 바꾼 곳. 분위기 좋은 카페를 찾을 때.', tip:''}
 ];
 
-const FOODS = [
+let FOODS = [
   {name:'굴전', zh:'海蛎煎', desc:'굴에 전분·달걀을 넣어 부친 샤먼 대표 길거리 음식.'},
   {name:'사차면', zh:'沙茶面', desc:'땅콩·새우 향이 나는 진한 사차 소스 국수. 토핑을 골라 담아요.'},
   {name:'땅콩탕', zh:'花生汤', desc:'땅콩을 푹 끓인 달콤한 디저트 수프.'},
@@ -86,7 +86,7 @@ const FOODS = [
   {name:'우롱차', zh:'乌龙茶', desc:'푸젠은 철관음 등 우롱차 산지예요. 기념품으로 인기.'}
 ];
 
-const TIPS = [
+let TIPS = [
   {t:'🛂 입국·서류', items:[
     '한국인은 관광 목적 최장 30일 무비자 (2028년 말까지 연장 발표)',
     '여권 유효기간 6개월 이상 남았는지 확인',
@@ -126,7 +126,7 @@ const TIPS = [
     '공항 도착은 출발 2~3시간 전']}
 ];
 
-const PHRASES = [
+let PHRASES = [
   {ko:'이곳으로 가 주세요', zh:'请带我去这里。', py:'qǐng dài wǒ qù zhèlǐ'},
   {ko:'얼마예요?', zh:'多少钱？', py:'duōshao qián'},
   {ko:'고수 빼 주세요', zh:'不要香菜。', py:'bú yào xiāngcài'},
@@ -140,6 +140,13 @@ const PHRASES = [
   {ko:'도와주세요', zh:'请帮帮我。', py:'qǐng bāngbang wǒ'},
   {ko:'5명이에요', zh:'我们五个人。', py:'wǒmen wǔ ge rén'}
 ];
+
+/* 관리자가 고친 내용 적용 (동기화할 때 받아 옴) */
+const DEF={places:PLACES,foods:FOODS,tips:TIPS,phrases:PHRASES};
+function applyContent(){
+  const c=(S.data&&S.data.content)||{};
+  PLACES=c.places||DEF.places; FOODS=c.foods||DEF.foods; TIPS=c.tips||DEF.tips; PHRASES=c.phrases||DEF.phrases;
+}
 
 /* 인터넷이 없을 때를 위한 기본 일정 (동기화하면 최신 일정으로 바뀜) */
 const BASE_DAYS = ['2027-01-11','2027-01-12','2027-01-13','2027-01-14','2027-01-15'];
@@ -186,7 +193,7 @@ function sync(silent){
   const ctl=new AbortController();setTimeout(()=>ctl.abort(),15000);
   return fetch(S.api+'?api=data',{signal:ctl.signal}).then(r=>r.json()).then(d=>{
     if(!d.ok)throw new Error('데이터 오류');
-    S.data=d;LS.set('data',d);
+    S.data=d;LS.set('data',d);applyContent();
     return uploadPending(true).then(()=>{if(!silent)toast('최신 내용으로 저장했어요');render();return true;});
   }).catch(()=>{if(!silent)toast('지금은 연결이 안 돼요. 저장된 내용으로 볼 수 있어요.');return false;});
 }
@@ -242,7 +249,9 @@ function renderHome(){
   const st=tripState(), r=rate(), wait=S.pending.filter(p=>!p.up).length;
   let head=st.mode==='before'?'<div class="muted">샤먼 출발까지</div><div class="big">D-'+st.n+'</div>'
           :st.mode==='during'?'<div class="muted">오늘은</div><div class="big">여행 '+st.n+'일차</div>':'<div class="big">여행 끝! 🎉</div>';
+  const notice=S.data&&S.data.content&&S.data.content.notice;
   $('main').innerHTML='<div class="card">'+head+'</div>'+
+    (notice?'<div class="card" style="border-left:4px solid var(--sea)"><h2>📢 공지</h2><div style="white-space:pre-wrap">'+esc(notice)+'</div></div>':'')+
     '<div class="card ok"><b>📦 저장된 내용으로 보는 중</b><div class="muted" style="color:var(--ink)">마지막 동기화: '+esc(S.data.synced||'-')+
       (wait?'<br><b class="neg">공용 정산에 아직 안 올린 지출 '+wait+'건</b>':'')+'</div>'+
       '<button class="btn sub" style="margin-top:8px" onclick="sync(false)">🔄 인터넷 될 때 누르기 (최신 일정 받기 + 지출 올리기)</button></div>'+
@@ -314,6 +323,7 @@ function showBig(zh,ko,py){if(!zh)return;$('layer').innerHTML='<div class="overl
 (function(){
   const q=new URLSearchParams(location.search).get('api');
   if(q&&/^https:\/\/script\.google\.com\/.+\/exec$/.test(q)){S.api=q;LS.set('api',q);history.replaceState(null,'',location.pathname);}
+  applyContent();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   render();
   if(S.api&&S.data)sync(true);                 // 인터넷 되면 조용히 최신화
