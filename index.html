@@ -54,6 +54,9 @@
   .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;max-width:90%;text-align:center}
   .tip li{margin-bottom:6px;line-height:1.5}.tip ul{padding-left:18px;margin:6px 0}
   .pos{color:var(--sea);font-weight:700}.neg{color:var(--brick);font-weight:700}
+  .doc{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .doc img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#eef1f3;flex:none}
+  .pin{font-size:26px;letter-spacing:10px;text-align:center}
 </style>
 </head>
 <body>
@@ -233,16 +236,16 @@ function renderLogin(){
 }
 function setName(n){S.name=n;LS.set('name',n);render();}
 
-const TABS=[['home','🏠','홈'],['schedule','🗓️','일정'],['money','💰','지출 메모'],['info','🧭','정보']];
+const TABS=[['home','🏠','홈'],['schedule','🗓️','일정'],['money','💰','지출 메모'],['vault','🔒','내 서류'],['info','🧭','정보']];
 function renderShell(){
   if(!$('main')){
-    $('app').innerHTML='<header><h1>🌊 샤먼 노트 <span style="font-size:12px;opacity:.8">오프라인</span></h1><button class="who" onclick="S.name=\'\';LS.set(\'name\',\'\');render()">'+esc(S.name)+' ▾</button></header>'+
+    $('app').innerHTML='<header><h1>🌊 샤먼 노트 <span style="font-size:12px;opacity:.8">오프라인</span></h1><button class="who" onclick="vaultOpenNow=false;S.name=\'\';LS.set(\'name\',\'\');render()">'+esc(S.name)+' ▾</button></header>'+
       '<main id="main"></main><nav>'+TABS.map(t=>'<button id="nav_'+t[0]+'" onclick="go(\''+t[0]+'\')"><span>'+t[1]+'</span>'+t[2]+'</button>').join('')+'</nav>';
   }
   go(S.tab);
 }
 function go(t){S.tab=t;TABS.forEach(x=>{const b=$('nav_'+x[0]);if(b)b.className=x[0]===t?'on':'';});window.scrollTo(0,0);
-  ({home:renderHome,schedule:renderSchedule,money:renderMoney,info:renderInfo})[t]();}
+  ({home:renderHome,schedule:renderSchedule,money:renderMoney,vault:renderVault,info:renderInfo})[t]();}
 function schedRow(x){return '<div class="item"><div class="time">'+esc(x.time||'')+'</div><div><div>'+esc(x.title)+'</div>'+(x.memo?'<div class="muted">'+esc(x.memo)+'</div>':'')+'</div></div>';}
 
 function renderHome(){
@@ -318,6 +321,54 @@ function placeHtml(p){return '<div class="item"><div style="flex:1"><div><b>'+es
   '<div class="muted" style="color:var(--ink)">'+esc(p.desc)+'</div>'+(p.tip?'<div><span class="tag r">TIP</span><span class="muted">'+esc(p.tip)+'</span></div>':'')+'</div></div>';}
 function showBig(zh,ko,py){if(!zh)return;$('layer').innerHTML='<div class="overlay" onclick="this.remove()"><div class="bigcard"><div class="zh">'+esc(zh)+'</div>'+
   (py?'<div class="muted" style="margin-top:8px">'+esc(py)+'</div>':'')+'<div class="muted" style="margin-top:14px">'+esc(ko)+' · 누르면 닫혀요</div></div></div>';}
+
+/* ===== 내 서류 (이 휴대폰에 저장) ===== */
+let vaultOpenNow=false;
+function sha(txt){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt)).then(b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''));}
+function vaultData(){return LS.get('vault_'+S.name,null);}
+function renderVault(){
+  const v=vaultData();
+  if(!vaultOpenNow){
+    $('main').innerHTML='<div class="card"><h2>🔒 '+esc(S.name)+'의 서류</h2>'+
+      '<div class="muted" style="color:var(--ink)">공용 앱 [정보 → 🔒 내 서류]에 올린 사진을 이 휴대폰에 받아 두면 <b>인터넷 없이도</b> 볼 수 있어요.</div>'+
+      '<label>보관함 비밀번호</label><input id="v_pin" class="pin" type="password" inputmode="numeric" maxlength="6">'+
+      (v?'<button class="btn" style="margin-top:10px" onclick="vaultUnlock()">열기 ('+v.docs.length+'장 저장됨)</button>':'')+
+      '<button class="btn '+(v?'sub':'')+'" style="margin-top:8px" id="v_dl" onclick="vaultDownload()">⬇️ '+(v?'새로 받기':'받아 두기')+' (인터넷 필요)</button>'+
+      (v?'<div class="muted" style="margin-top:6px">마지막으로 받은 때: '+esc(v.saved)+'</div>':'')+'</div>'+
+      '<div class="card tip"><h2>ℹ️ 알아 두기</h2><ul><li>사진은 이 휴대폰 브라우저에만 저장돼요.</li><li>크롬의 사이트 데이터를 지우면 함께 지워져요.</li><li>여행이 끝나면 아래 "이 휴대폰에서 지우기"를 눌러 주세요.</li></ul></div>';
+    return;
+  }
+  $('main').innerHTML='<div class="card"><div class="row"><h2 style="margin:0">🔓 '+esc(S.name)+'의 서류 ('+v.docs.length+')</h2><div style="flex:none"><button class="btn sub sm" onclick="vaultOpenNow=false;renderVault()">🔒 잠그기</button></div></div>'+
+    (v.docs.length?v.docs.map((d,i)=>'<div class="doc" onclick="vaultShow('+i+')"><img src="'+d.img+'" alt=""><div style="flex:1"><b>'+esc(d.title)+'</b><div class="muted">'+esc(d.created)+'</div></div><div>🔍</div></div>').join('')
+      :'<div class="muted">받아 둔 서류가 없어요. 공용 앱에서 먼저 올려 주세요.</div>')+'</div>'+
+    '<button class="btn red" onclick="vaultWipe()">🗑 이 휴대폰에서 지우기</button>';
+}
+function vaultUnlock(){
+  const p=$('v_pin').value, v=vaultData(); if(!p||!v) return;
+  sha(S.name+'|'+p).then(h=>{ if(h!==v.hash){toast('비밀번호가 틀렸어요');return;} vaultOpenNow=true; renderVault(); });
+}
+function vaultDownload(){
+  const p=$('v_pin').value; if(!p){toast('비밀번호를 입력해 주세요');return;}
+  if(!S.api){toast('공용 앱 주소가 없어요');return;}
+  const b=$('v_dl'); b.disabled=true; b.textContent='받는 중…';
+  fetch(S.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'vault',name:S.name,pin:p})})
+    .then(r=>r.json()).then(res=>{
+      if(!res.ok) throw new Error(res.error||'받기 실패');
+      return sha(S.name+'|'+p).then(h=>{
+        try{ localStorage.setItem('xmo_vault_'+S.name, JSON.stringify({hash:h,docs:res.docs,saved:new Date().toLocaleString('ko-KR')})); }
+        catch(e){ throw new Error('휴대폰 저장 공간이 부족해요. 서류 수를 줄여 주세요.'); }
+        vaultOpenNow=true; toast(res.docs.length+'장을 받아 두었어요'); renderVault();
+      });
+    }).catch(e=>{toast(e.message&&e.message.indexOf('Failed')<0?e.message:'지금은 연결이 안 돼요');b.disabled=false;b.textContent='⬇️ 받아 두기 (인터넷 필요)';});
+}
+function vaultShow(i){
+  const d=vaultData().docs[i];
+  $('layer').innerHTML='<div class="overlay" onclick="this.remove()"><div style="background:#fff;border-radius:16px;padding:14px;max-width:560px;width:100%"><h2 style="margin:0 0 8px">'+esc(d.title)+'</h2><img src="'+d.img+'" style="width:100%;border-radius:10px"><div class="muted" style="text-align:center;margin-top:8px">누르면 닫혀요</div></div></div>';
+}
+function vaultWipe(){
+  if(!confirm('이 휴대폰에 받아 둔 서류 사진을 지울까요? (공용 앱의 사진은 그대로예요)'))return;
+  try{localStorage.removeItem('xmo_vault_'+S.name);}catch(e){} vaultOpenNow=false; renderVault(); toast('지웠어요');
+}
 
 /* ===== 시작 ===== */
 (function(){
